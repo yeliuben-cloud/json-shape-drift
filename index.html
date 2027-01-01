@@ -1,0 +1,91 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="color-scheme" content="light">
+  <meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self'; style-src 'self'; img-src data:; connect-src 'none'; object-src 'none'; base-uri 'none'; form-action 'none'">
+  <title>ShapeDelta · JSON field comparison</title>
+  <link rel="stylesheet" href="style.css">
+</head>
+<body>
+  <svg xmlns="http://www.w3.org/2000/svg" aria-hidden="true" class="defs">
+    <symbol id="openIcon" viewBox="0 0 24 24"><path d="M4 18v2h16v-2M12 16V4m-5 5 5-5 5 5"/></symbol>
+    <symbol id="copyIcon" viewBox="0 0 24 24"><rect x="5" y="5" width="14" height="16" rx="2"/><rect x="9" y="3" width="6" height="4" rx="1" fill="white"/><path d="M9 12h6m-6 4h4"/></symbol>
+    <symbol id="saveIcon" viewBox="0 0 24 24"><path d="M4 16v4h16v-4M12 4v11m-5-5 5 5 5-5"/></symbol>
+    <symbol id="bookIcon" viewBox="0 0 24 24"><path d="M12 6C8 3 5 4 2 4v15c4-1 7 0 10 1 3-1 6-2 10-1V4c-3 0-6-1-10 2v14"/></symbol>
+    <symbol id="searchIcon" viewBox="0 0 24 24"><circle cx="10" cy="10" r="6.5"/><path d="m15 15 6 6"/></symbol>
+    <symbol id="swapIcon" viewBox="0 0 24 24"><path d="M4 8h16l-4-4m4 12H4l4 4"/></symbol>
+    <symbol id="chipIcon" viewBox="0 0 24 24"><rect x="5" y="4" width="14" height="12" rx="2"/><path d="M2 20h20M9 8h6m-6 4h3"/></symbol>
+    <symbol id="shapeIcon" viewBox="0 0 24 24"><path d="m3 8 9-5 9 5-9 5zM3 12l9 5 9-5M3 16l9 5 9-5"/></symbol>
+    <symbol id="resetIcon" viewBox="0 0 24 24"><path d="M4 5v5h5m-5 0a8 8 0 1 1 2 8"/></symbol>
+    <symbol id="downIcon" viewBox="0 0 24 24"><path d="m6 9 6 6 6-6"/></symbol>
+  </svg>
+  <header class="mast"><div class="wrap">
+    <div class="brand">
+      <svg aria-hidden="true" viewBox="0 0 40 40">
+        <rect x="1" y="1" rx="11" width="38" height="38" fill="#333fbe"/>
+        <path d="M11 28h18L20 11Z" fill="none" stroke="#fff" stroke-width="3" stroke-linejoin="round"/>
+        <circle cx="26" cy="22" r="4" fill="#f6bb49" stroke="#333fbe" stroke-width="1.5"/>
+      </svg>ShapeDelta
+    </div>
+    <span class="local"><svg class="icon" aria-hidden="true"><use href="#chipIcon"/></svg><span data-i="local"></span></span>
+    <nav>
+      <button class="flat" id="guide"><svg class="icon" aria-hidden="true"><use href="#bookIcon"/></svg><span data-i="guide"></span></button>
+      <button class="flat" id="lang"></button>
+      <button class="flat" id="clear" data-i="clear"></button>
+    </nav>
+  </div></header>
+  <main class="wrap">
+    <noscript>Enable JavaScript for this local comparison. 请启用 JavaScript 进行本地比较。</noscript>
+    <div class="intro">
+      <div><h1 data-i="title"></h1><p data-i="subtitle"></p></div>
+      <div class="actions">
+        <button id="demo"><svg class="icon" aria-hidden="true"><use href="#resetIcon"/></svg><span data-i="demo"></span></button>
+        <button id="export" class="primary" disabled><svg class="icon" aria-hidden="true"><use href="#saveIcon"/></svg><span data-i="export"></span></button>
+      </div>
+    </div>
+    <div class="sources">
+      <section class="source" id="before" aria-labelledby="before-label"></section>
+      <button id="swap" disabled><svg class="icon" aria-hidden="true"><use href="#swapIcon"/></svg></button>
+      <section class="source" id="after" aria-labelledby="after-label"></section>
+    </div>
+    <div role="status" class="notice" hidden id="notice"></div>
+    <section id="start" hidden>
+      <svg class="icon" aria-hidden="true"><use href="#shapeIcon"/></svg>
+      <h2 id="startTitle"></h2><p data-i="dropHelp"></p>
+    </section>
+    <section hidden id="analysis" aria-labelledby="reportTitle">
+      <div class="categories" id="categories"></div>
+      <div class="desk">
+        <div class="board">
+          <div class="head">
+            <h2 id="reportTitle"></h2>
+            <label class="find"><svg class="icon" aria-hidden="true"><use href="#searchIcon"/></svg><input type="search" id="query" autocomplete="off" spellcheck="false"></label>
+          </div>
+          <div class="row columns"><span data-i="path"></span><span data-i="before"></span><span data-i="after"></span><span></span></div>
+          <div id="entries"></div>
+          <div class="pager">
+            <span id="position" aria-live="polite"></span>
+            <div><button class="flat" id="prev" data-i="prev"></button><button class="flat" id="next" data-i="next"></button></div>
+          </div>
+        </div>
+        <aside id="detail" aria-labelledby="detailTitle" tabindex="-1"></aside>
+      </div>
+      <p id="method"></p>
+    </section>
+  </main>
+  <footer class="wrap">
+    <span id="version"></span><span data-i="foot"></span>
+  </footer>
+  <dialog id="dialog" aria-labelledby="dialogTitle">
+    <div class="head"><h2 id="dialogTitle"></h2><button id="close" class="flat" data-i="close"></button></div>
+    <div id="dialogBody"></div>
+  </dialog>
+  <script src="profile.js"></script>
+  <script src="compare.js"></script>
+  <script src="sample.js"></script>
+  <script src="words.js"></script>
+  <script src="app.js"></script>
+</body>
+</html>
