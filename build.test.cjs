@@ -32,6 +32,13 @@ test("the example files, JSON Lines and both embedded inputs agree",()=>{
   }
 });
 
+test("translations have distinct keys and separate batch totals from array details",()=>{
+  const keys=[...read("words.js").matchAll(/(?:^|,)\s*"?([\w-]+)"?\s*:\s*\[/gm)].map(m=>m[1]);
+  assert.deepEqual(keys.slice().sort(),Object.keys(words).sort());
+  assert.deepEqual(words.batchItems,["items","条记录"]);
+  assert.notDeepEqual(words.batchItems,words.itemCount);
+});
+
 test("the UI has both languages for template strings, statuses, types and reasons",()=>{
   const html=read("index.html"),js=read("app.js");
   const keys=[...html.matchAll(/data-i="([\w-]+)"/g),...js.matchAll(/\bt\("([\w-]+)"\)/g)].map(m=>m[1]);

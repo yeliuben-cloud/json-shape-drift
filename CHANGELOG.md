@@ -1,5 +1,10 @@
 # Changes
 
+## 0.2.0 · 2027-01-01
+
+- Pool disjoint JSON arrays, JSON Lines files and array snapshots on either side of a comparison or from `--pool`. Save the result in the existing snapshot format.
+- Bound input counts, total bytes, observations and unique paths. Check aggregate counts against direct scans of 100 seeded partitions.
+
 ## 0.1.0 · 2027-01-01
 
 - Compare JSON, JSON Lines and portable structural snapshots in the browser and CLI.

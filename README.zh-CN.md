@@ -2,7 +2,7 @@
 
 **接口返回的数据每天都不同，哪些字段的结构真的变了？** 用两份 JSON 或 JSON Lines 样本，检查字段是否消失、金额是否开始以字符串返回、数组是否缺少可以判断的元素。
 
-[下载单文件应用](https://github.com/yeliuben-cloud/json-shape-drift/releases/latest/download/ShapeDelta.html) · [源码与命令行工具](https://github.com/yeliuben-cloud/json-shape-drift/releases/download/v0.1.0/ShapeDelta-v0.1.0.zip) · [English](README.md) · [示例报告](examples/review.md)
+[下载单文件应用](https://github.com/yeliuben-cloud/json-shape-drift/releases/latest/download/ShapeDelta.html) · [源码与命令行工具](https://github.com/yeliuben-cloud/json-shape-drift/releases/download/v0.2.0/ShapeDelta-v0.2.0.zip) · [English](README.md) · [示例报告](examples/review.md)
 
 ![订单样本的七条变化，包括首次出现的空值、缺失的买家姓名和没有元素的商品数组](examples/field-map.svg)
 
@@ -24,6 +24,20 @@
 1. 在第一台机器上打开一份样本，点击 **保存快照**。保留文件名的 `.shape.json` 后缀。
 2. 分享前先检查字段名。快照只保存字段路径、类型和计数，省略具体标量值及原文件名。**对象的键名也可能包含私人数据**，例如用户姓名或账号标识符。
 3. 在第二台机器上将快照与本地样本或另一份快照比较。分享结果时可以把字段路径替换为编号。请保留快照供将来比较。报告不能作为快照重新导入。
+
+## 合并多批数据再比较
+
+在 **之前** 一侧同时选择 [before.jsonl](examples/before.jsonl) 和 [after.jsonl](examples/after.jsonl)，再点 **保存快照**。合并后共 7 条订单，其中 6 条有买家对象，5 个对象有姓名。`$[].buyer.name` 的覆盖率为 **5/6**，买家为 null 的订单不计入分母。
+
+```sh
+node cli.cjs --profile examples/before.jsonl > first.shape.json
+node cli.cjs --pool first.shape.json examples/after.jsonl > week.shape.json
+node cli.cjs week.shape.json examples/after.jsonl --format markdown
+```
+
+每侧一次可选 2–32 份互不重叠的批次，支持 JSON 数组、JSON Lines 和以数组为根的 `.shape.json` 快照。单独比较仍支持普通对象。要合并 `{"orders":[...]}` 这样的外层对象，请先将 orders 数组单独作为样本。文件会逐个读取，每份上限 8 MiB，合计最多 32 MiB。合并结果和单份快照采用同样的值数量和路径限制。
+
+工具按路径和类型累加各项出现次数，最外层数组只计一次，内层数组保留原有结构。每条记录按实际出现次数计数，**不会去重**。请确保每批只处理一次。任一批失败都不会输出半份快照。错误信息会标明批次位置，省略文件名和具体值。合并快照仍包含字段名。`--pool` 单独使用，允许一个 `-` 参数从标准输入读取 JSON 数组。
 
 ## 命令行
 
@@ -68,7 +82,7 @@ node cli.cjs --demo --format svg > report.svg
 UTF-8 输入每份最多 8 MiB、20 万个值（含容器）、1 万个不同路径、48 层路径。编码后的路径数组每条上限 1,024 字节，合计最多 2 MiB。同一对象内不接受重复键。命令行可用普通文件或管道输入。工具不向外部发送请求。**清空** 会移除页面中的比较结果，已下载的本地文件仍会保留。
 
 ```sh
-node --test profile.test.cjs compare.test.cjs cli.test.cjs build.test.cjs
+node --test profile.test.cjs compare.test.cjs cli.test.cjs build.test.cjs pool.test.cjs
 node build.cjs
 ```
 

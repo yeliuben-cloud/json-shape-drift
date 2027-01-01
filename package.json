@@ -1,6 +1,6 @@
 {
   "name": "json-shape-drift",
-  "version": "0.1.0",
+  "version": "0.2.0",
   "private": true,
   "description": "Compare observed JSON structure and field coverage without exporting scalar values",
   "engines": {
@@ -8,6 +8,6 @@
   },
   "scripts": {
     "build": "node build.cjs",
-    "test": "node --test profile.test.cjs compare.test.cjs cli.test.cjs build.test.cjs"
+    "test": "node --test profile.test.cjs compare.test.cjs cli.test.cjs build.test.cjs pool.test.cjs"
   }
 }

@@ -10,12 +10,15 @@ const help = [
   "  node cli.cjs --demo",
   "  node cli.cjs BEFORE AFTER [--format json] [--mask] [--strict]",
   "  node cli.cjs --profile BEFORE > baseline.shape.json",
+  "  node cli.cjs --pool a.jsonl b.shape.json > pooled.shape.json",
   "  node cli.cjs baseline.shape.json - --after-format jsonl",
   "",
   "  --format TYPE        summary (default), json, csv, markdown or svg",
   "  --only GROUP         changes (default), all, review, evidence, added, changed or same",
   "  --mask               replace field paths in the report with IDs",
   "  --strict             exit 1 on review or evidence rows in the full comparison",
+  "  --pool               combine 2–32 JSON arrays, JSON Lines files or array snapshots",
+  "                       no deduplication, 32 MiB total input. Use without other flags.",
   "  --profile            read one sample and output its shape, including field names",
   "  --before-format F    json, jsonl or profile, including when using --profile",
   "  --after-format F     json, jsonl or profile",
@@ -29,6 +32,9 @@ const help = [
 ].join("\n")+"\n";
 
 const messages = {
+  "batches":"Choose 2 to 32 disjoint batches.",
+  "arrayRoot":"Expected an array, JSON Lines, or a snapshot of an array.",
+  "poolSize":"Combined input exceeds 32 MiB.",
   "args":"Invalid or repeated argument. See --help.",
   "format":"Choose summary, json, markdown, csv or svg.",
   "scope":"Unknown --only selection.",
@@ -65,21 +71,24 @@ function options(args) {
     }
     if (seen.has(k)) throw Error("args");
     seen.add(k);
-    if (["--mask","--strict","--demo","--profile"].includes(k)) parsed[k.slice(2)]=true;
+    if (["--mask","--strict","--demo","--profile","--pool"].includes(k)) parsed[k.slice(2)]=true;
     else if (Object.hasOwn(values,k)) {
       const value=args[++i];
       if (!values[k].includes(value)) throw Error(k==="--only" ? "scope" : k==="--format" ? "format" : "mode");
       parsed[k.slice(2)]=value;
     } else throw Error("args");
   }
-  if (parsed.profile) {
+  if (parsed.pool) {
+    if (seen.size!==1 || parsed.files.filter(f=>f==="-").length>1) throw Error("args");
+    if (parsed.files.length<2 || parsed.files.length>P.MAX_BATCHES) throw Error("batches");
+  } else if (parsed.profile) {
     if (parsed.files.length!==1 || [...seen].some(k=>!["--profile","--before-format"].includes(k))) throw Error("args");
   } else if (parsed.demo) {
     if (parsed.files.length || parsed["before-format"] || parsed["after-format"]) throw Error("args");
   } else if (parsed.files.length!==2 || parsed.files.every(f=>f==="-")) throw Error("args");
   return parsed;
 }
-async function load(file, mode, side) {
+async function load(file, mode, side, budget) {
   try {
     if (file!=="-") {
       const st=fs.lstatSync(file);
@@ -91,6 +100,7 @@ async function load(file, mode, side) {
     let n=0;
     for await (const chunk of stream) {
       if ((n+=chunk.length)>P.MAX_BYTES) throw Error("size");
+      if (budget && (budget.bytes+=chunk.length)>P.MAX_BATCH_BYTES) throw Error("poolSize");
       chunks.push(chunk);
     }
     return P.read(P.decode(Buffer.concat(chunks)), mode || P.detect(file));
@@ -105,6 +115,16 @@ async function load(file, mode, side) {
 async function main(args) {
   const opts=options(args);
   if (opts.help) return help;
+  if (opts.pool) {
+    const combined=P.createPool(), budget={bytes:0};
+    for (const [i,file] of opts.files.entries()) {
+      const side="batch "+(i+1);
+      const profile=await load(file,undefined,side,budget);
+      try { combined.add(profile); }
+      catch(e) { e.side=side; throw e; }
+    }
+    return P.serialize(combined.finish());
+  }
   const demo=opts.demo ? require("./sample.js") : null;
   const get=(name,index)=>demo ? P.read(JSON.stringify(demo[name])) :
     load(opts.files[index],opts[name+"-format"],name);

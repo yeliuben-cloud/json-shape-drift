@@ -4,7 +4,8 @@
   else root.ShapeProfile = make();
 })(this, function() {
   "use strict";
-  const VERSION = "0.1.0";
+  const VERSION = "0.2.0";
+  const MAX_BATCHES = 32, MAX_BATCH_BYTES = 32 * 1024 * 1024;
   const FORMAT = "shapedelta-profile/1";
   const TYPES = ["object", "array", "string", "number", "boolean", "null"];
   const MAX_BYTES = 8 * 1024 * 1024, MAX_VALUES = 200000, MAX_FIELDS = 10000;
@@ -207,12 +208,58 @@
     return normalize({format:FORMAT, fields:[...rows.values()]});
   }
 
+  // Treat the batches as disjoint slices of one root array. The synthetic
+  // array is counted once. Every other observation keeps its original weight.
+  function createPool() {
+    const rows = new Map([["[]", {path:[], types:{array:1}}]]);
+    let values = 1, bytes = 2, count = 0, failed = false;
+    function add(input) {
+      if (failed || count >= MAX_BATCHES) { failed = true; error("batches"); }
+      // An invalid or oversized batch must never leave a partial output available.
+      failed = true;
+      const profile = normalize(input);
+      const root = profile.fields.find(f => !f.path.length);
+      if (root.types.array !== 1) error("arrayRoot");
+      for (const item of profile.fields) {
+        if (!item.path.length) continue;
+        const id = key(item.path);
+        if (!rows.has(id)) {
+          if (rows.size >= MAX_FIELDS) error("fields");
+          if ((bytes += size(id)) > PATH_BUDGET) error("path");
+          rows.set(id, {path:item.path, types:{}});
+        }
+        const row = rows.get(id);
+        for (const [type,n] of Object.entries(item.types)) {
+          if ((values += n) > MAX_VALUES) error("values");
+          row.types[type] = (row.types[type] || 0) + n;
+        }
+      }
+      count++;
+      failed = false;
+    }
+    function finish() {
+      if (failed || count < 2) error("batches");
+      return normalize({format:FORMAT, fields:[...rows.values()]});
+    }
+    return {add, finish};
+  }
+  function pool(profiles) {
+    if (!Array.isArray(profiles) || profiles.length < 2 || profiles.length > MAX_BATCHES) error("batches");
+    const combined = createPool();
+    for (const profile of profiles) combined.add(profile);
+    return combined.finish();
+  }
+  function itemCount(profile) {
+    const items = profile.fields.find(f => f.path.length === 1 && f.path[0] === null);
+    return items ? total(items.types) : 0;
+  }
+
   function serialize(profile) { return JSON.stringify(normalize(profile)) + "\n"; }
   function detect(name) {
     if (/\.shape\.json$/i.test(name)) return "profile";
     if (/\.(?:jsonl|ndjson)$/i.test(name)) return "jsonl";
     return "json";
   }
-  return { VERSION, FORMAT, TYPES, MAX_BYTES, MAX_FIELDS, MAX_DEPTH, MAX_VALUES, MAX_PATH,
+  return { createPool, pool, itemCount, MAX_BATCHES, MAX_BATCH_BYTES, VERSION, FORMAT, TYPES, MAX_BYTES, MAX_FIELDS, MAX_DEPTH, MAX_VALUES, MAX_PATH,
     PATH_BUDGET, detect, label, key, total, normalize, decode, read, serialize };
 });

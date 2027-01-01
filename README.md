@@ -2,7 +2,7 @@
 
 **What changed in the response while the values kept changing?** Compare two JSON or JSON Lines samples by field coverage and type. Spot a key that went missing, a price that started arriving as a string or an array that no longer has enough examples to inspect.
 
-[Download ShapeDelta.html](https://github.com/yeliuben-cloud/json-shape-drift/releases/latest/download/ShapeDelta.html) · [Source and CLI](https://github.com/yeliuben-cloud/json-shape-drift/releases/download/v0.1.0/ShapeDelta-v0.1.0.zip) · [简体中文](README.zh-CN.md) · [Example report](examples/review.md)
+[Download ShapeDelta.html](https://github.com/yeliuben-cloud/json-shape-drift/releases/latest/download/ShapeDelta.html) · [Source and CLI](https://github.com/yeliuben-cloud/json-shape-drift/releases/download/v0.2.0/ShapeDelta-v0.2.0.zip) · [简体中文](README.zh-CN.md) · [Example report](examples/review.md)
 
 ![Seven findings for the order samples, including a new null, a missing name and an empty item array](examples/field-map.svg)
 
@@ -24,6 +24,20 @@ Use **Open** or **Paste** on each side, or drop a file on its panel. The first i
 1. On the first machine, open a sample on either side and choose **Save snapshot**. Keep the `.shape.json` suffix.
 2. Check its field names before sharing. A snapshot stores paths, observed JSON types and counts. Scalar values and source filenames are omitted. **Keys can themselves contain private data**, such as account names or identifiers.
 3. On the second machine, compare the snapshot with a local sample or another snapshot. A masked report replaces paths with IDs. Keep the snapshots for future comparisons. A report cannot be reopened as a snapshot.
+
+## Combine batches before comparing
+
+Select [before.jsonl](examples/before.jsonl) and [after.jsonl](examples/after.jsonl) together on the **Before** side, then save the snapshot. The combined sample has seven orders. Six contain a buyer object and five of those objects have a name. The observed coverage of `$[].buyer.name` is **5/6**. A null buyer is excluded from the denominator.
+
+```sh
+node cli.cjs --profile examples/before.jsonl > first.shape.json
+node cli.cjs --pool first.shape.json examples/after.jsonl > week.shape.json
+node cli.cjs week.shape.json examples/after.jsonl --format markdown
+```
+
+Combine 2–32 disjoint inputs per side. Use JSON arrays, JSON Lines or `.shape.json` snapshots with an array root. Single JSON objects are accepted for ordinary comparisons. To combine an envelope such as `{"orders":[...]}`, first prepare samples of its orders array. Files are read in sequence, up to 8 MiB each and 32 MiB together. The resulting profile has the same value and path limits as a single scan.
+
+Counts are added by typed path, with one outer array. This weights records according to their actual frequency and preserves nested arrays. There is **no deduplication**. Process each batch once. A failed batch stops the whole operation. Diagnostics identify its position without exposing its filename or values. The output still includes field names. Use `--pool` without other options. One `-` argument may supply a JSON array on stdin.
 
 ## Command line
 
@@ -68,7 +82,7 @@ When a branch has no comparable parent, the report counts its unseen descendants
 Each UTF-8 input may use up to 8 MiB, 200,000 values including containers, 10,000 distinct paths and 48 path segments. Encoded path arrays have a 1,024-byte individual limit and a 2 MiB combined limit. Repeated keys within an object are rejected. Use a regular file for CLI input or pipe a stream. The tool makes no outbound requests. **Clear** removes the comparison from the page. Downloaded files stay on disk.
 
 ```sh
-node --test profile.test.cjs compare.test.cjs cli.test.cjs build.test.cjs
+node --test profile.test.cjs compare.test.cjs cli.test.cjs build.test.cjs pool.test.cjs
 node build.cjs
 ```
 

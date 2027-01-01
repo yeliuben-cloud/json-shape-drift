@@ -41,7 +41,8 @@
   }
   function diagnostic(e) {
     const key = e.message==="path" ? "longPath" : Object.hasOwn(words,e.message) ? e.message : "read";
-    return t(key)+(e.line ? " "+t("location")+" "+e.line+" / "+e.column : "");
+    const prefix=e.batch ? t("batch")+" "+num(e.batch)+" · " : "";
+    return prefix+t(key)+(e.line ? " "+t("location")+" "+e.line+" / "+e.column : "");
   }
   function dialog(title,...items) {
     $("dialogTitle").textContent=title;
@@ -102,7 +103,7 @@
     const src=slots[side], panel=$(side), left=side==="before";
     const heading=el("h2","label",t(side));
     heading.id=side+"-label";
-    const file=el("input"); file.type="file"; file.hidden=true;
+    const file=el("input"); file.type="file"; file.hidden=true; file.multiple=true;
     file.onchange=()=>{if(file.files.length) load(side,[...file.files]);};
     const controls=el("div","source-tools");
     controls.append(changeSource(side,"upload",()=>file.click()),changeSource(side,"paste",()=>paste(side)),
@@ -111,7 +112,9 @@
     const lead=el("div","slot-name");
     lead.append(heading);
     if (sample) lead.append(el("span","example",t("demoTag")));
-    const title=busy[side] ? t("reading") : !src ? t("noInput") : src.name || t("pasted");
+    const title=busy[side] ? t("reading") : !src ? t("noInput") :
+      src.batches ? num(src.batches)+" "+t("batchCount")+" · "+num(P.itemCount(src.profile))+" "+t("batchItems") :
+      src.name || t("pasted");
     const line=el("div","slot-line");
     const filename=el("b","file",title);
     filename.dir="auto";
@@ -140,16 +143,25 @@
     const request=begin(side);
     busy[side]=true;
     update();
+    let current=0;
     try {
-      if (files.length!==1) throw Error("read");
-      const file=files[0], mode=P.detect(file.name);
-      if (file.size>P.MAX_BYTES) throw Error("size");
-      const bytes=await file.arrayBuffer();
-      if (request!==revision[side]) return;
-      const profile=P.read(P.decode(bytes),mode);
-      slots[side]={profile,name:file.name,mode};
+      if (!files.length || files.length>P.MAX_BATCHES) throw Error("batches");
+      if (files.reduce((sum,f)=>sum+f.size,0)>P.MAX_BATCH_BYTES) throw Error("poolSize");
+      const pool=files.length>1 ? P.createPool() : null;
+      for (const [i,file] of files.entries()) {
+        current=pool ? i+1 : 0;
+        if (file.size>P.MAX_BYTES) throw Error("size");
+        const bytes=await file.arrayBuffer();
+        if (request!==revision[side]) return;
+        const mode=P.detect(file.name);
+        const profile=P.read(P.decode(bytes),mode);
+        if (pool) pool.add(profile);
+        else slots[side]={profile,name:file.name,mode};
+      }
+      if (pool) slots[side]={profile:pool.finish(),mode:"pooled",batches:files.length};
     } catch(e) {
       if (request===revision[side]) {
+        if (current) e=Object.assign(Error(e.message),{batch:current,line:e.line,column:e.column});
         previousError={side,error:e};
         notice(t(side)+" · "+diagnostic(e));
       }
