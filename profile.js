@@ -4,7 +4,7 @@
   else root.ShapeProfile = make();
 })(this, function() {
   "use strict";
-  const VERSION = "0.2.0";
+  const VERSION = "0.3.0";
   const MAX_BATCHES = 32, MAX_BATCH_BYTES = 32 * 1024 * 1024;
   const FORMAT = "shapedelta-profile/1";
   const TYPES = ["object", "array", "string", "number", "boolean", "null"];

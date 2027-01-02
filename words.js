@@ -2,6 +2,14 @@
   if (typeof module === "object" && module.exports) module.exports = words;
   else root.ShapeWords = words;
 })(this, {
+  mix:["Type shares","类型占比"], mixThreshold:["Change threshold (pp)","变化阈值（百分点）"],
+  mixMinimum:["Minimum per side","每侧最少出现次数"], mixMore:["Show more fields","显示更多字段"],
+  mixFlagged:["Fields at threshold / compared","达阈值字段 / 可比字段"],
+  mixNone:["No field has enough observations on both sides","没有字段在两侧都有足够样本"],
+  mixSmall:["Too few samples","样本不足"], mixOne:["One side only","只在单侧出现"], mixFolded:["Grouped paths","已合并路径"],
+  mixInvalid:["Use integers from 1 to 100 and 1 to 200000.","阈值请输入 1 至 100 的整数，样本数请输入 1 至 200000 的整数。"],
+  mixHelp:["Share of each type among present values, including null. Compare both directions across all visible and filtered fields. Exports include all flagged rows.",
+    "以字段实际出现次数为分母，包含 null，忽略缺失。比较上升和下降，范围不受搜索和筛选影响。导出包含全部达阈值的字段。"],
   title:["Compare JSON fields","对比 JSON 字段"],
   subtitle:["Find missing fields, new nulls and type changes in two samples.","比较两份样本，查找缺失字段、新出现的 null 和类型变化。"],
   local:["Runs locally","本机处理"], guide:["Guide","使用说明"], clear:["Clear","清空"],

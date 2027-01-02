@@ -1,5 +1,10 @@
 # Changes
 
+## 0.3.0 · 2027-01-02
+
+- Compare per-type shares even when both samples have the same types. Show the observed denominators and separately count small and one-sided samples.
+- Include a null-share example, masked JSON and CSV, and an optional strict check with inclusive percentage-point thresholds.
+
 ## 0.2.0 · 2027-01-01
 
 - Pool disjoint JSON arrays, JSON Lines files and array snapshots on either side of a comparison or from `--pool`. Save the result in the existing snapshot format.

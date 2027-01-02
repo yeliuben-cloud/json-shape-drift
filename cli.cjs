@@ -17,6 +17,10 @@ const help = [
   "  --only GROUP         changes (default), all, review, evidence, added, changed or same",
   "  --mask               replace field paths in the report with IDs",
   "  --strict             exit 1 on review or evidence rows in the full comparison",
+  "  --mix-pp N           compare type shares, flag changes of at least N percentage",
+  "                       points (1–100). Summary, JSON or CSV. No --only.",
+  "  --min-present N      minimum observations per side in mix mode (1–200000, default 1)",
+  "                       In mix mode, strict exits 1 on shifts or no comparable fields.",
   "  --pool               combine 2–32 JSON arrays, JSON Lines files or array snapshots",
   "                       no deduplication, 32 MiB total input. Use without other flags.",
   "  --profile            read one sample and output its shape, including field names",
@@ -32,6 +36,7 @@ const help = [
 ].join("\n")+"\n";
 
 const messages = {
+  "mixOptions":"Use --mix-pp 1..100 with optional --min-present 1..200000, no --only and summary, JSON or CSV.",
   "batches":"Choose 2 to 32 disjoint batches.",
   "arrayRoot":"Expected an array, JSON Lines, or a snapshot of an array.",
   "poolSize":"Combined input exceeds 32 MiB.",
@@ -72,12 +77,20 @@ function options(args) {
     if (seen.has(k)) throw Error("args");
     seen.add(k);
     if (["--mask","--strict","--demo","--profile","--pool"].includes(k)) parsed[k.slice(2)]=true;
+    else if (k==="--mix-pp" || k==="--min-present") {
+      const raw=args[++i];
+      if (!/^[1-9]\d{0,5}$/.test(raw)) throw Error("mixOptions");
+      parsed[k.slice(2)]=Number(raw);
+    }
     else if (Object.hasOwn(values,k)) {
       const value=args[++i];
       if (!values[k].includes(value)) throw Error(k==="--only" ? "scope" : k==="--format" ? "format" : "mode");
       parsed[k.slice(2)]=value;
     } else throw Error("args");
   }
+  if (parsed["min-present"] && !parsed["mix-pp"]) throw Error("mixOptions");
+  if (parsed["mix-pp"] && (parsed["mix-pp"]>100 || parsed["min-present"]>200000 ||
+      seen.has("--only") || !["json","csv","summary"].includes(parsed.format))) throw Error("mixOptions");
   if (parsed.pool) {
     if (seen.size!==1 || parsed.files.filter(f=>f==="-").length>1) throw Error("args");
     if (parsed.files.length<2 || parsed.files.length>P.MAX_BATCHES) throw Error("batches");
@@ -131,6 +144,11 @@ async function main(args) {
   const before=await get("before",0);
   if (opts.profile) return P.serialize(before);
   const report=C.compare(before,await get("after",1));
+  if (opts["mix-pp"]) {
+    const mix=C.mix(report,opts["mix-pp"],opts["min-present"],opts.mask);
+    if (opts.strict && (mix.flagged || !mix.compared)) process.exitCode=1;
+    return C.renderMix(mix,opts.format);
+  }
   if (opts.strict && (report.counts.review || report.counts.evidence)) process.exitCode=1;
   return C.render(C.select(report,opts.only,opts.mask),opts.format);
 }

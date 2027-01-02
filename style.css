@@ -120,6 +120,13 @@ h3{font-size:14px;margin:20px 0 10px}
 #method{font-size:13px;color:var(--muted);margin:15px 2px}
 footer{justify-content:space-between;gap:8px;flex-wrap:wrap;font-size:12px;margin-top:38px;padding:19px 0 25px;border-top:1px solid var(--line);color:var(--muted)}
 dialog{padding:0;width:min(500px,94%);max-height:91vh;border:1px solid var(--line);border-radius:16px;box-shadow:0 25px 70px #15253833;color:var(--ink)}
+.mix-fields{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(170px,100%),1fr));gap:12px}
+.mix-fields label{display:grid;gap:6px;min-width:0;font-size:13px}
+.mix-fields input{border:1px solid var(--line);padding:9px 11px;font:inherit;min-width:0;border-radius:9px;background:white;color:inherit}
+.mix-list{max-height:32vh;overflow:auto;font-size:13px;line-height:1.7}
+.mix-list:empty{display:none}
+.mix-row{border-top:1px solid var(--line);padding:9px 0;overflow-wrap:anywhere;font-variant-numeric:tabular-nums}
+.mix-row code{font-weight:600;color:#324297}
 dialog::backdrop{background:#15244255}
 dialog .head{border-bottom:1px solid var(--line)}
 #dialogBody{padding:20px;display:grid;gap:15px;grid-template-columns:minmax(0,1fr);font-size:14px}

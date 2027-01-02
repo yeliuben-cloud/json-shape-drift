@@ -196,5 +196,52 @@
       coverage(r.before)+" → "+coverage(r.after)+"\t"+reason(r));
     return out.join("\n")+"\n";
   }
-  return {STATUS,NAMES,compare,select,render,summary,coverage,types};
+  // Missing keys have no observed type. Use present values on each side and
+  // decide thresholds by integer products before rounding display percentages.
+  function mix(report, threshold, minimum=1, mask=false) {
+    if (report.scope!=="all") throw Error("mixOptions");
+    if (!Number.isSafeInteger(threshold) || threshold<1 || threshold>100 ||
+        !Number.isSafeInteger(minimum) || minimum<1 || minimum>200000) throw Error("mixOptions");
+    const masked=Boolean(mask||report.masked), rows=[];
+    let compared=0, insufficient=0, oneSided=0;
+    for (const row of report.rows) {
+      const a=row.before.present, b=row.after.present;
+      if (!a || !b) { oneSided++; continue; }
+      if (a<minimum || b<minimum) { insufficient++; continue; }
+      compared++;
+      const changes=[];
+      for (const type of P.TYPES) {
+        const x=row.before.types[type] || 0, y=row.after.types[type] || 0;
+        const numerator=100*(y*a-x*b), denominator=a*b;
+        if (Math.abs(numerator)>=threshold*denominator) {
+          changes.push({type, before:x, after:y, deltaPP:Number((numerator/denominator).toFixed(4))});
+        }
+      }
+      if (changes.length) rows.push({id:row.id,path:masked?null:row.path,before:a,after:b,changes});
+    }
+    rows.sort((a,b)=>a.id<b.id?-1:a.id>b.id?1:0);
+    return {format:"shapedelta-mix/1",version:P.VERSION,thresholdPP:threshold,minimum,
+      masked,compared,insufficient,oneSided,collapsed:report.counts.collapsed,
+      flagged:rows.length,rows};
+  }
+  function renderMix(result, format="summary") {
+    if (format==="json") return JSON.stringify(result,null,2)+"\n";
+    if (format==="csv") {
+      const q=s=>'"'+String(s??"").replaceAll('"','""')+'"';
+      const lines=["id,path,type,before_count,before_present,after_count,after_present,delta_pp,threshold_pp,min_present"];
+      for (const r of result.rows) for (const c of r.changes)
+        lines.push([r.id,r.path,c.type,c.before,r.before,c.after,r.after,c.deltaPP,result.thresholdPP,result.minimum].map(q).join(","));
+      return lines.join("\r\n")+"\r\n";
+    }
+    if (format!=="summary") throw Error("mixOptions");
+    const lines=[result.flagged+" flagged fields / "+result.compared+" compared · at least "+result.thresholdPP+
+      " pp · minimum "+result.minimum+" present per side",
+      "Excluded: "+result.insufficient+" too small · "+result.oneSided+" one-sided · "+result.collapsed+" collapsed"];
+    for (const r of result.rows) for (const c of r.changes) {
+      lines.push([r.path??r.id, c.type, c.before+"/"+r.before+" -> "+c.after+"/"+r.after,
+        (c.deltaPP>0?"+":"")+c.deltaPP+" pp"].join("\t"));
+    }
+    return lines.join("\n")+"\n";
+  }
+  return {mix,renderMix,STATUS,NAMES,compare,select,render,summary,coverage,types};
 });

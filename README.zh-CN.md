@@ -2,7 +2,7 @@
 
 **接口返回的数据每天都不同，哪些字段的结构真的变了？** 用两份 JSON 或 JSON Lines 样本，检查字段是否消失、金额是否开始以字符串返回、数组是否缺少可以判断的元素。
 
-[下载单文件应用](https://github.com/yeliuben-cloud/json-shape-drift/releases/latest/download/ShapeDelta.html) · [源码与命令行工具](https://github.com/yeliuben-cloud/json-shape-drift/releases/download/v0.2.0/ShapeDelta-v0.2.0.zip) · [English](README.md) · [示例报告](examples/review.md)
+[下载单文件应用](https://github.com/yeliuben-cloud/json-shape-drift/releases/latest/download/ShapeDelta.html) · [源码与命令行工具](https://github.com/yeliuben-cloud/json-shape-drift/releases/download/v0.3.0/ShapeDelta-v0.3.0.zip) · [English](README.md) · [示例报告](examples/review.md)
 
 ![订单样本的七条变化，包括首次出现的空值、缺失的买家姓名和没有元素的商品数组](examples/field-map.svg)
 
@@ -38,6 +38,20 @@ node cli.cjs week.shape.json examples/after.jsonl --format markdown
 每侧一次可选 2–32 份互不重叠的批次，支持 JSON 数组、JSON Lines 和以数组为根的 `.shape.json` 快照。单独比较仍支持普通对象。要合并 `{"orders":[...]}` 这样的外层对象，请先将 orders 数组单独作为样本。文件会逐个读取，每份上限 8 MiB，合计最多 32 MiB。合并结果和单份快照采用同样的值数量和路径限制。
 
 工具按路径和类型累加各项出现次数，最外层数组只计一次，内层数组保留原有结构。每条记录按实际出现次数计数，**不会去重**。请确保每批只处理一次。任一批失败都不会输出半份快照。错误信息会标明批次位置，省略文件名和具体值。合并快照仍包含字段名。`--pool` 单独使用，允许一个 `-` 参数从标准输入读取 JSON 数组。
+
+## 类型没变，空值却多了多少
+
+分别打开 [mix-before.jsonl](examples/mix-before.jsonl) 和 [mix-after.jsonl](examples/mix-after.jsonl)。点**类型占比**，把阈值设为 60 个百分点，每侧最少出现 10 次。普通结构对比显示稳定，但 `score` 的空值从 1/10 增至 7/10，数值从 9/10 降至 3/10。这两项变动只计一个字段。
+
+```sh
+node cli.cjs examples/mix-before.jsonl examples/mix-after.jsonl --mix-pp 60 --min-present 10
+node cli.cjs --demo --mix-pp 25 --min-present 3 --mask --format json
+```
+
+- 分母是该字段实际出现的次数，包含 null，忽略缺失。数组每个元素各算一次。
+- 比较上升和下降，变化达到阈值即列出。阈值为 1 至 100 的整数，按未舍入的计数判断。从 5% 到 25% 是增加 20 个百分点。最少出现次数按每侧分别检查，默认为 1，上限 200,000。该指标描述样本，不能证明统计显著性。
+- 使用完整报告，分别统计单侧字段、父级下已合并的路径和样本不足的字段。它们不参与占比比较。字段增删仍请查看普通结构报告。
+- 可输出摘要、JSON 或 CSV。CSV 按达阈值的类型逐行列出。JSON 每个达阈值的字段一行，并附阈值和排除数量。支持 `--mask` 隐藏名称，不能与 `--only` 同用。此模式中 `--strict` 在有达阈值的字段或完全没有可比字段时返回 1。
 
 ## 命令行
 
@@ -82,7 +96,7 @@ node cli.cjs --demo --format svg > report.svg
 UTF-8 输入每份最多 8 MiB、20 万个值（含容器）、1 万个不同路径、48 层路径。编码后的路径数组每条上限 1,024 字节，合计最多 2 MiB。同一对象内不接受重复键。命令行可用普通文件或管道输入。工具不向外部发送请求。**清空** 会移除页面中的比较结果，已下载的本地文件仍会保留。
 
 ```sh
-node --test profile.test.cjs compare.test.cjs cli.test.cjs build.test.cjs pool.test.cjs
+node --test profile.test.cjs compare.test.cjs cli.test.cjs build.test.cjs pool.test.cjs mix.test.cjs
 node build.cjs
 ```
 

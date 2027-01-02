@@ -187,7 +187,7 @@
   }
   function refresh() {
     for (const side of sides) drawSource(side);
-    $("swap").disabled=$("export").disabled=!report;
+    $("mix").disabled=$("swap").disabled=$("export").disabled=!report;
     $("analysis").hidden=!report; $("start").hidden=!!report;
     $("startTitle").textContent=t(slots.before ? "addAfter" : slots.after ? "addBefore" : "waiting");
     if (!report) {
@@ -322,6 +322,67 @@
       }
     },"return-list"));
   }
+  function mixDialog() {
+    if (!report) return;
+    const current=report;
+    const inputs=el("div","mix-fields");
+    function field(key,value,max) {
+      const slot=el("label","",t(key)), input=el("input");
+      input.type="number"; input.min=1; input.max=max; input.step=1; input.value=value;
+      slot.append(input); inputs.append(slot);
+      return input;
+    }
+    const threshold=field("mixThreshold",25,100), min=field("mixMinimum",1,200000);
+    const hide=el("input"); hide.type="checkbox"; hide.checked=mask;
+    const label=el("label","toggle"); label.append(hide,el("span","",t("mask")));
+    const summary=el("strong"), excluded=el("p","muted"), list=el("div","mix-list");
+    summary.setAttribute("role","status");
+    const actions=el("div","actions");
+    const more=button(t("mixMore"),append);
+    let result, shown;
+    const download=format=>{
+      if (!result || current!==report) return;
+      const csv=format==="csv";
+      save((csv?"\uFEFF":"")+C.renderMix(result,format),"shapedelta-mix"+(hide.checked?"-masked":"")+"."+format,
+        csv?"text/csv":"application/json");
+    };
+    const csv=button("CSV",()=>download("csv"));
+    const json=button("JSON",()=>download("json"),"primary");
+    actions.append(csv,json);
+    function append() {
+      for (const row of result.rows.slice(shown,shown+40)) {
+        const box=el("div","mix-row");
+        box.append(el("code","",row.path??row.id));
+        for (const c of row.changes) {
+          const delta=(c.deltaPP>0?"+":"")+c.deltaPP+(zh?" 个百分点":" pp");
+          box.append(el("div","",t(c.type)+" · "+c.before+"/"+row.before+" → "+c.after+"/"+row.after+" · "+delta));
+        }
+        list.append(box);
+      }
+      shown+=40;
+      more.hidden=shown>=result.flagged;
+      if (!more.hidden) list.append(more);
+    }
+    function refreshMix() {
+      shown=0; result=null; more.hidden=true; list.replaceChildren();
+      csv.disabled=json.disabled=true; excluded.textContent="";
+      if (![threshold,min].every(n=>/^[1-9]\d{0,5}$/.test(n.value) && n.validity.valid)) {
+        summary.textContent=t("mixInvalid");
+        return;
+      }
+      result=C.mix(current,Number(threshold.value),Number(min.value),hide.checked);
+      const r=result;
+      summary.textContent=r.compared ? t("mixFlagged")+" "+num(r.flagged)+" / "+num(r.compared) : t("mixNone");
+      excluded.textContent=t("mixSmall")+" "+num(r.insufficient)+" · "+t("mixOne")+" "+num(r.oneSided)+
+        " · "+t("mixFolded")+" "+num(r.collapsed);
+      csv.disabled=!r.flagged; json.disabled=false;
+      append();
+    }
+    threshold.oninput=min.oninput=hide.onchange=refreshMix;
+    refreshMix();
+    dialog(t("mix"),el("p","",t("mixHelp")),inputs,label,summary,excluded,list,actions);
+  }
+
   function exportReport() {
     if (!report) return;
     const choice=select(groups,scope,t("scope"));
@@ -379,6 +440,7 @@
     [slots.before,slots.after]=[slots.after,slots.before];
     notice();update();
   };
+  $("mix").onclick=mixDialog;
   $("export").onclick=exportReport;
   $("lang").onclick=()=>{zh=!zh;translate();};
   $("query").oninput=()=>{page=0;selected=null;drawList();};
